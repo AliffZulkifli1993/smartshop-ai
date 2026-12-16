@@ -4,6 +4,8 @@ Compares the same product on Shopee, Lazada and TikTok Shop Malaysia by its full
 
 **[Try the online demo](https://aliffzulkifli1993.github.io/smartshop-ai/)**. It uses sample prices from December 2026 and needs no installation. Adding prices, automatic alerts and pop-ups need the full app.
 
+To install the demo on a phone, open the link and choose **Add to Home Screen** (Share menu in Safari on iPhone) or **Install app** (Chrome menu on Android).
+
 ## Features
 - **Compare:** best value by price, rating and reviews, with warnings on suspicious listings
 - **Today's deals:** checks whether each sale is really the lowest saved price

@@ -29,3 +29,18 @@ globalThis.smartshopDemo = {
   },
   reset() { for (const k of [KEY, 'basket', 'demoUser', 'pay', 'bank']) localStorage.removeItem(k); },
 };
+
+// Installing as a phone app. Android offers its own install prompt. iPhone has none, so the steps are shown instead.
+const button = document.querySelector('#install'), installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let offer = null;
+if (!installed) {
+  button.hidden = !apple;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; button.hidden = false; });
+  addEventListener('appinstalled', () => { button.hidden = true; });
+  button.addEventListener('click', async () => {
+    if (!offer) return alert('To install on iPhone or iPad:\n\n1. Tap the Share button in Safari.\n2. Tap Add to Home Screen.\n3. Tap Add.');
+    const now = offer; offer = null; button.hidden = true; await now.prompt();
+  });
+}
+navigator.serviceWorker?.register('sw.js').catch(() => {}); // Without it the demo still works, but not offline.

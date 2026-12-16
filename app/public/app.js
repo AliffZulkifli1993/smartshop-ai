@@ -493,7 +493,8 @@ async function watchAlerts() {
 if (!demo) setInterval(watchAlerts, 30_000);
 function settingsPage() {
   if (demo) return [billingCard(), h('section', { className: 'card' }, h('h1', {}, 'About this demo'), h('p', {}, 'The prices are samples and do not update. Seller names are replaced, and the shop links open a search page. Adding prices, budgets, automatic alert checks and Windows pop-ups need the full app.'),
-    h('div', { className: 'row' }, h('a', { className: 'button main', href: demo.source, target: '_blank', rel: 'noopener noreferrer' }, 'Get the full app'), h('button', { onclick: () => { demo.reset(); location.reload(); } }, 'Reset this demo')))];
+    h('div', { className: 'row' }, h('a', { className: 'button main', href: demo.source, target: '_blank', rel: 'noopener noreferrer' }, 'Get the full app'), h('button', { onclick: () => { demo.reset(); location.reload(); } }, 'Reset this demo'))),
+    h('section', { className: 'card' }, h('h1', {}, 'Install on your phone'), h('p', {}, h('strong', {}, 'Android: '), 'open this page in Chrome, tap the menu (⋮), then Install app or Add to Home screen.'), h('p', {}, h('strong', {}, 'iPhone: '), 'open this page in Safari, tap Share, then Add to Home Screen.'), h('p', { className: 'small soft' }, 'After the first visit it also opens without internet. Shop links still need a connection.'))];
   const drop = h('input', { type: 'number', min: 1, max: 90, value: state.settings.drop_percent }), stale = h('input', { type: 'number', min: 1, max: 30, value: state.settings.stale_days });
   const every = h('input', { type: 'number', min: 0, max: 60, value: state.settings.check_minutes });
   const pop = h('select', {}, h('option', { value: '1' }, 'On'), h('option', { value: '0' }, 'Off')); pop.value = String(state.settings.popups);

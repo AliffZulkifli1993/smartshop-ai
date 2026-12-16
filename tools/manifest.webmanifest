@@ -1,0 +1,17 @@
+{
+  "id": "/smartshop-ai/",
+  "name": "SmartShop AI demo",
+  "short_name": "SmartShop AI",
+  "description": "Online demo of SmartShop AI, a price comparison app for Malaysia. Sample prices only.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#123f6e",
+  "theme_color": "#123f6e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

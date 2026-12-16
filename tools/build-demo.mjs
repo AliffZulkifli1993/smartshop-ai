@@ -41,14 +41,18 @@ html = swap(html, '<title>SmartShop AI</title>', `<title>SmartShop AI demo</titl
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="data:,">`);
+<meta name="theme-color" content="#123f6e">
+<meta name="apple-mobile-web-app-title" content="SmartShop AI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">`);
 html = swap(html, '<script type="module" src="app.js">', '<script type="module" src="demo.js"></script>\n<script type="module" src="app.js">');
-html = swap(html, '<div class="hero">', '<p class="sample"><strong>Online demo with sample prices.</strong> They were read on 15 Dec 2026 and are not today’s prices. Not connected to Shopee, Lazada, TikTok Shop or any bank.</p>\n<div class="hero">');
+html = swap(html, '<div class="hero">', '<p class="sample"><strong>Online demo with sample prices.</strong> They were read on 15 Dec 2026 and are not today’s prices. Not connected to Shopee, Lazada, TikTok Shop or any bank. <button id="install" hidden>Install app</button></p>\n<div class="hero">');
 html = swap(html, 'Today’s deals', 'Sample deals');
 
 mkdirSync(out, { recursive: true });
 for (const f of ['app.js', 'basket.mjs', 'style.css']) cpSync(join(page, f), join(out, f));
-cpSync(join(root, 'tools', 'demo.js'), join(out, 'demo.js'));
+for (const f of ['demo.js', 'sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']) cpSync(join(root, 'tools', f), join(out, f));
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, 'data.json'), JSON.stringify(state));
 writeFileSync(join(out, '.nojekyll'), '');
