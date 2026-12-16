@@ -1,4 +1,6 @@
-import { cleanQty, planBasket, readBasket } from '/basket.mjs';
+import { cleanQty, planBasket, readBasket } from './basket.mjs';
+// Set only on the public online demo (see tools/build-demo.mjs). There is no server there, so the parts that need one are left out.
+const demo = globalThis.smartshopDemo;
 const $ = (s) => document.querySelector(s);
 // Builds elements with textContent only, so text from a listing can never run as code.
 function h(tag, props = {}, ...kids) {
@@ -17,12 +19,13 @@ let state, tab = 'compare', toastTimer;
 
 function toast(message) { $('#toast').textContent = message; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 7000); }
 async function post(path, data = {}) {
+  if (demo) return demo.post(path, data);
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error);
   return j.result;
 }
-async function refresh() { state = await (await fetch('/api/state')).json(); show(); }
+async function refresh() { state = demo ? await demo.state() : await (await fetch('/api/state')).json(); show(); }
 const act = (work, done) => async (event) => {
   const b = event?.currentTarget; if (b) b.disabled = true;
   try { const r = await work(); if (done) toast(typeof done === 'function' ? done(r) : done); } catch (e) { toast(e.message === 'Failed to fetch' ? 'SmartShop AI is not running. Start it again.' : e.message); } finally { if (b) b.disabled = false; }
@@ -35,13 +38,15 @@ function ask(title, message, yes) {
 const toSen = (s) => { s = s.trim().replace(/^RM\s*/i, ''); if (!s) return null; if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error('Enter an RM amount such as 25.00.'); return Math.round(Number(s) * 100); };
 
 function picture(l) {
+  if (l.icon) return h('span', { className: 'pic icon', 'aria-hidden': 'true' }, l.icon);
   const empty = () => h('span', { className: 'pic' }, 'No image');
   if (!l.image) return empty();
   return h('img', { className: 'pic', src: l.image, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(empty()) });
 }
-const shop = (l, main) => h('a', { className: `button ${main ? 'main' : ''}`, href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `View on ${l.platform}`);
+const shop = (l, main) => h('a', { className: `button ${main ? 'main' : ''}`, href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${demo ? 'Search' : 'View'} on ${l.platform}`);
 
 function reviewBox(l) {
+  if (demo) return l.highlights.length ? h('details', {}, h('summary', {}, 'What buyers mention'), h('ul', { className: 'small' }, l.highlights.map((x) => h('li', {}, x.count == null ? x.label : `${x.label} (${x.count})`)))) : null;
   const r = l.reviews, box = h('textarea', { rows: 4, 'aria-label': 'Reviews, one per line' });
   const themes = Object.entries(r.themes).filter(([, v]) => v.good || v.bad);
   const s = l.latest, said = (x) => x.count == null ? x.label : `${x.label} (${x.count})`;
@@ -64,7 +69,7 @@ const numberIn = (i, name) => { const v = i.value.trim().replace(/,/g, ''); if (
 // Shown when a platform has a matching listing but no rating yet.
 function quickRating(p, platform) {
   const l = lowestOffer(p, platform);
-  if (!l || l.match !== 'exact' || l.latest.rating != null) return null;
+  if (demo || !l || l.match !== 'exact' || l.latest.rating != null) return null;
   const rating = h('input', { inputMode: 'decimal', placeholder: 'e.g. 4.8' }), count = h('input', { inputMode: 'numeric', placeholder: 'e.g. 250' });
   return h('details', {}, h('summary', {}, 'Add rating'), h('div', {},
     h('p', { className: 'small' }, h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `Open ${l.seller ?? 'the listing'} on ${platform}`), ' and copy its rating.'),
@@ -135,8 +140,9 @@ function demoBank(l, method) {
       h('button', { className: 'main', onclick: () => finish(`Demo payment approved by ${l.platform}`, null, steps([bankStep, 'done'], [shopStep, 'done'], [orderStep, 'done']), new Date().toISOString()) }, `Approve as ${l.platform}`))));
   const approve = () => d.replaceChildren(h('div', {}, top(), h('h2', {}, 'Approve payment'), line('Pay to', `${l.platform} (demo)`), line('Pay with', method), line('From account', 'Demo account'), line('Demo reference', reference),
     h('p', { className: 'small soft' }, l.title), h('div', { className: 'price' }, rm(amount)), l.total == null ? h('p', { className: 'small' }, 'Shipping is unknown and not included.') : null,
-    h('p', { className: 'small' }, 'You are logged in with the demo ID.'),
+    demo ? null : h('p', { className: 'small' }, 'You are logged in with the demo ID.'),
     h('div', { className: 'row' }, h('button', { onclick: cancel }, 'Cancel payment'), h('button', { className: 'main', onclick: platformCheck }, 'Approve demo payment'))));
+  if (demo) return approve(); // The public demo has no login form, so nobody is asked for anything that looks like a bank password.
   const id = h('input', { autocomplete: 'off', autocapitalize: 'none', spellcheck: false }), password = h('input', { type: 'password', autocomplete: 'new-password' }), error = h('p', { className: 'small wrong', role: 'alert' });
   const login = (e) => {
     e.preventDefault();
@@ -152,6 +158,7 @@ function demoBank(l, method) {
   id.focus();
 }
 // Shows the total, then either the demo bank or the platform's own page. No payment details are asked for, stored or sent.
+const PLACE = demo ? 'in this browser' : 'on this PC';
 const BILLING = { name: 'Name', address: 'Address', phone: 'Phone number', email: 'Email address' };
 const missingBilling = () => Object.keys(BILLING).filter((k) => !state.billing?.[k]);
 let pendingBuy = null; // The purchase to return to once billing is complete.
@@ -159,7 +166,7 @@ function needBilling(p, l) {
   const d = $('#buy'), missing = missingBilling();
   const fill = () => { d.close(); go('settings'); pendingBuy = { p: p.id, l: l.id }; $(`#bill-${missing[0]}`).focus(); };
   d.replaceChildren(h('div', {}, h('h2', {}, 'Complete your billing information first'), h('p', {}, 'You cannot buy yet. Please add:'), h('ul', {}, missing.map((k) => h('li', {}, BILLING[k]))),
-    h('p', { className: 'small soft' }, 'After you save, you will come back to this item. Your details stay on this PC.'),
+    h('p', { className: 'small soft' }, 'After you save, you will come back to this item. Your details stay ' + PLACE + '.'),
     h('div', { className: 'row' }, h('button', { onclick: () => d.close() }, 'Cancel'), h('button', { className: 'main', onclick: fill }, 'Complete billing information'))));
   d.showModal();
 }
@@ -173,11 +180,11 @@ function buy(p, l) {
   const d = $('#buy'), saved = localStorage.getItem('pay'), usable = (k) => PAY[k] && PAY[k][l.platform][0] !== 'no';
   let choice = usable(saved) ? saved : 'fpx';
   const s = l.latest, line = (name, value) => h('div', { className: 'row between' }, h('span', {}, name), h('span', {}, value));
-  const bank = h('select', {}, BANKS.map((b) => h('option', {}, b))), bankRow = h('label', { hidden: choice !== 'fpx' }, 'Your bank', bank);
+  const bank = h('select', {}, BANKS.map((b) => h('option', {}, b))), bankRow = h('label', { hidden: demo || choice !== 'fpx' }, 'Your bank', bank);
   if (BANKS.includes(localStorage.getItem('bank'))) bank.value = localStorage.getItem('bank');
   const remember = () => { localStorage.setItem('pay', choice); localStorage.setItem('bank', bank.value); };
   const options = Object.entries(PAY).map(([k, m]) => h('label', { className: `pay ${usable(k) ? '' : 'off'}` },
-    h('input', { type: 'radio', name: 'pay', checked: k === choice, disabled: !usable(k), onchange: () => { choice = k; bankRow.hidden = k !== 'fpx'; } }), h('span', {}, m.label, h('small', {}, m[l.platform][1]))));
+    h('input', { type: 'radio', name: 'pay', checked: k === choice, disabled: !usable(k), onchange: () => { choice = k; bankRow.hidden = demo || k !== 'fpx'; } }), h('span', {}, m.label, h('small', {}, m[l.platform][1]))));
   d.replaceChildren(h('div', {}, h('h2', {}, `Buy on ${l.platform}`), h('p', {}, l.title, h('span', { className: 'small soft' }, ` Seller: ${l.seller ?? 'Unknown'}`)),
     line('Price', rm(s.price)), line('Voucher', s.voucher == null ? 'Unknown' : s.voucher ? `−${rm(s.voucher)}` : 'None'), line('Shipping', s.shipping === 0 ? 'Free' : rm(s.shipping)),
     h('strong', {}, line('Expected total', l.total == null ? 'Cannot confirm' : rm(l.total))), h('p', { className: 'small soft' }, `Price last updated ${when(s.checked_at)}.`),
@@ -186,7 +193,7 @@ function buy(p, l) {
     h('fieldset', {}, h('legend', {}, 'How do you want to pay?'), options, bankRow),
     h('p', { className: 'small' }, `The demo bank is for practice only. To really buy this, order and pay on ${l.platform}. SmartShop AI never sees your bank or eWallet details.`),
     h('div', { className: 'row' }, h('button', { onclick: () => d.close() }, 'Cancel'),
-      h('button', { className: 'main', onclick: () => { remember(); demoBank(l, choice === 'fpx' ? bank.value : PAY.tng.label); } }, 'Go to demo bank'),
+      h('button', { className: 'main', onclick: () => { remember(); demoBank(l, choice !== 'fpx' ? PAY.tng.label : demo ? 'FPX' : bank.value); } }, 'Go to demo bank'),
       h('a', { className: 'button', href: l.url, target: '_blank', rel: 'noopener noreferrer', onclick: () => { remember(); d.close(); toast(PAY[choice][l.platform][1]); } }, `Order and pay on ${l.platform}`))));
   d.showModal();
 }
@@ -212,7 +219,7 @@ function listing(p, l) {
       l.risk.signs.length ? h('ul', { className: 'small' }, l.risk.signs.map((t) => h('li', {}, t))) : null,
       s.note ? h('div', { className: 'small soft' }, s.note) : null,
       historyBox(l), reviewBox(l),
-      h('details', {}, h('summary', {}, 'Is this the same product?'), h('div', { className: 'row' }, h('span', { className: 'small' }, `Now: ${matchText}.`),
+      demo ? null : h('details', {}, h('summary', {}, 'Is this the same product?'), h('div', { className: 'row' }, h('span', { className: 'small' }, `Now: ${matchText}.`),
         l.match !== 'exact' ? h('button', { onclick: setMatch('exact') }, 'Same product') : null,
         l.match !== 'different' ? h('button', { onclick: setMatch('different') }, 'Different product') : null))))),
     cell('Price', rm(s.price), off ? h('div', { className: 'small' }, `${off}% off`) : null),
@@ -256,7 +263,7 @@ function rivalNote(p, best, short) {
   const limit = rm(best.total - itemPrice(l));
   return short ? h('div', {}, tag(`${l.platform} may be cheaper`, 'sale'), h('div', { className: 'small soft' }, `if shipping is under ${limit}`))
     : h('p', { className: 'small rival' }, h('strong', {}, `${l.platform} may be cheaper. `), `${l.seller ?? 'One seller'} has it at ${rm(itemPrice(l))}, so it would cost less if shipping is under ${limit}. `,
-      h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Check the shipping fee'), ', then add it in Settings > Add prices.');
+      h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Check the shipping fee'), demo ? '.' : ', then add it in Settings > Add prices.');
 }
 // Same product first, then listings with no warning signs, then the lowest price.
 function lowestOffer(p, platform) {
@@ -271,7 +278,7 @@ function product(p) {
   const target = h('input', { className: 'goal', inputMode: 'decimal', value: value(p.target), placeholder: 'No alert' });
   return h('section', { className: 'card', id: `product-${p.id}` },
     h('div', { className: 'row between' }, h('div', {}, h('h1', {}, `${p.name} ${p.size}`.trim()), h('p', { className: 'soft small' }, `${p.listings.length} listings saved`)),
-      h('div', { className: 'row' }, h('label', {}, 'Budget (RM)', budget), h('label', {}, 'Target total (RM)', target),
+      demo ? null : h('div', { className: 'row' }, h('label', {}, 'Budget (RM)', budget), h('label', {}, 'Target total (RM)', target),
         h('button', { onclick: act(async () => { await post('/api/goals', { id: p.id, budget: toSen(budget.value), target: toSen(target.value) }); await refresh(); }, 'Budget and target saved.') }, 'Save'))),
     best ? h('div', { className: 'best' }, h('div', { className: 'row between' }, h('div', {},
       h('div', {}, p.bestIsOld ? 'Best value, based on out-of-date prices' : 'Best value'), h('div', { className: 'price' }, `${rm(best.total)} on ${best.platform}`),
@@ -282,7 +289,7 @@ function product(p) {
     h('div', { className: 'scroll' }, h('table', { className: 'compare' }, h('thead', {}, h('tr', {}, ['Listing', 'Price', 'Voucher', 'Shipping', 'Total', 'Rating', 'Score', 'Last updated', ''].map((t, i) => h('th', { className: i > 0 && i < 7 ? 'num' : '' }, t)))), h('tbody', {}, p.listings.map((l) => listing(p, l))))),
     ratingsTable(p),
     h('p', { className: 'small soft' }, 'SmartShop AI never buys anything itself. Buy opens the platform, where you check the final price and pay.'),
-    h('button', { className: 'danger small', onclick: async () => {
+    demo ? null : h('button', { className: 'danger small', onclick: async () => {
       if (await ask('Delete this product?', `This permanently deletes ${p.name} ${p.size}, with its ${p.listings.length} listings, price history, reviews and alerts. It cannot be undone.`, 'Delete product')) act(async () => { await post('/api/delete-product', { id: p.id, name: p.name }); await refresh(); }, 'Product deleted.')();
     } }, 'Delete product'));
 }
@@ -329,7 +336,7 @@ function dealsPage() {
   const only = h('input', { type: 'checkbox', checked: dealReal, onchange: () => { dealReal = only.checked; draw(); } });
   draw();
   const real = deals.filter((d) => d.v.rank === 0).length, oldest = deals.map((d) => d.l.latest.checked_at).sort()[0];
-  return [h('div', { className: 'row between dealhead' }, h('div', {}, h('h1', {}, 'Today’s deals'), h('p', { className: 'soft' }, `${deals.length} on sale, ${real} checked as a real deal.`)),
+  return [h('div', { className: 'row between dealhead' }, h('div', {}, h('h1', {}, demo ? 'Sample deals' : 'Today’s deals'), h('p', { className: 'soft' }, `${deals.length} on sale, ${real} checked as a real deal.`)),
     h('div', { className: 'row' }, h('label', { className: 'tick' }, only, 'Real deals only'), h('label', {}, 'Sort by', sort))),
   top ? card(top, true) : null, grid, h('p', { className: 'small soft' }, `Based on your saved prices, the oldest from ${when(oldest)}. “Real deal” means the lowest total among your saved listings without warning signs, not the lowest in the market. Sellers set the original price, so check the final price on the platform.`), oldNote].filter(Boolean);
 }
@@ -396,7 +403,7 @@ function demoUser() {
 function facts() {
   const deals = currentDeals(), real = deals.filter((d) => d.v.rank === 0).sort((a, b) => b.percent - a.percent)[0], list = [];
   const number = state.products.reduce((n, p) => n + p.listings.length, 0), one = (big, text) => list.push(h('li', {}, h('strong', {}, big), h('span', {}, text)));
-  if (real) one(`Save ${real.percent}% today`, `Get ${fullName(real.p)} for just ${rm(itemPrice(real.l))} on ${real.l.platform}. It’s our top real deal.`);
+  if (real) one(demo ? `${real.percent}% off` : `Save ${real.percent}% today`, demo ? `${fullName(real.p)} was ${rm(itemPrice(real.l))} on ${real.l.platform} when these sample prices were read.` : `Get ${fullName(real.p)} for just ${rm(itemPrice(real.l))} on ${real.l.platform}. It’s our top real deal.`);
   // Compares current listings of the same product only, and leaves out any with warning signs.
   const gaps = state.products.map((p) => { const x = p.listings.filter((l) => l.match === 'exact' && !l.stale && l.risk.level === 'none').map(itemPrice); return x.length > 1 ? { p, low: Math.min(...x), high: Math.max(...x) } : null; }).filter((x) => x && x.high > x.low).sort((a, b) => (b.high - b.low) - (a.high - a.low));
   if (gaps[0]) one(`${rm(gaps[0].high - gaps[0].low)} price gap`, `Same ${fullName(gaps[0].p)}, different sellers. Don’t pay the higher price. (Before shipping.)`);
@@ -419,13 +426,13 @@ function signupPage() {
       if (value.includes('@')) { error.textContent = 'Use a nickname, not an email address.'; return name.focus(); }
       localStorage.setItem('demoUser', JSON.stringify({ name: value, via })); go('compare'); toast(`Welcome, ${value}!`);
     };
-    box.replaceChildren(note(), h('form', { onsubmit: join }, h('h1', {}, `Continue with ${via} (demo)`), h('p', { className: 'small' }, via === 'email' ? 'This demo does not need your email address or a password. Just pick a nickname.' : `This is not connected to ${via}, so it does not need your ${via} email or password. Just pick a nickname.`),
-      h('label', {}, 'Nickname', name), error, h('div', { className: 'row' }, h('button', { type: 'button', onclick: pick }, 'Back'), h('button', { className: 'main' }, 'Create demo account'))));
+    box.replaceChildren(note(), h('form', { onsubmit: join }, h('h1', {}, demo ? 'Pick a nickname' : `Continue with ${via} (demo)`), h('p', { className: 'small' }, via === 'email' ? 'This demo does not need your email address or a password. Just pick a nickname.' : `This is not connected to ${via}, so it does not need your ${via} email or password. Just pick a nickname.`),
+      h('label', {}, 'Nickname', name), error, h('div', { className: 'row' }, demo ? null : h('button', { type: 'button', onclick: pick }, 'Back'), h('button', { className: 'main' }, demo ? 'Start the demo' : 'Create demo account'))));
     name.focus();
   };
-  if (user) box.replaceChildren(note(), h('h1', {}, `Hi, ${user.name}`), h('p', {}, `You signed up with ${user.via} (demo).`), h('p', { className: 'small soft' }, 'Signing out removes your nickname from this browser. Your products, prices and billing information stay.'),
-    h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => go('deals') }, 'See today’s deals'), h('button', { onclick: () => { localStorage.removeItem('demoUser'); go('signup'); toast('You are signed out.'); } }, 'Sign out')));
-  else pick();
+  if (user) box.replaceChildren(note(), h('h1', {}, `Hi, ${user.name}`), demo ? null : h('p', {}, `You signed up with ${user.via} (demo).`), h('p', { className: 'small soft' }, 'Signing out removes your nickname from this browser. Your products, prices and billing information stay.'),
+    h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => go('deals') }, demo ? 'See sample deals' : 'See today’s deals'), h('button', { onclick: () => { localStorage.removeItem('demoUser'); go('signup'); toast('You are signed out.'); } }, 'Sign out')));
+  else demo ? nickname('email') : pick();
   return h('section', { className: 'join' }, h('div', { className: 'pitch' }, h('h2', {}, 'Stop overpaying. Start shopping smarter.'), h('p', {}, 'Compare Shopee, Lazada and TikTok Shop before you spend a single ringgit.'), facts(), h('p', { className: 'cta' }, 'Free to use. No password. Just pick a nickname and find your next deal.')), box);
 }
 function summary(r) {
@@ -464,10 +471,11 @@ function alertsPage() {
 function billingCard() {
   const b = state.billing ?? {}, missing = missingBilling(), name = h('input', { id: 'bill-name', value: b.name ?? '', autocomplete: 'name', maxLength: 100 }), address = h('textarea', { id: 'bill-address', rows: 3, value: b.address ?? '', autocomplete: 'street-address', maxLength: 300 });
   const phone = h('input', { id: 'bill-phone', type: 'tel', value: b.phone ?? '', autocomplete: 'tel', placeholder: 'e.g. 012-345 6789' }), email = h('input', { id: 'bill-email', type: 'email', value: b.email ?? '', autocomplete: 'email', placeholder: 'e.g. name@example.com' });
-  return h('section', { className: 'card' }, h('h1', {}, 'Billing information'), h('p', {}, 'Shown as “Billed to” on your demo invoices. It is saved on this PC only and is never sent to a shop or bank.'),
+  return h('section', { className: 'card' }, h('h1', {}, 'Billing information'), h('p', {}, 'Shown as “Billed to” on your demo invoices. It is saved ' + PLACE + ' only and is never sent to a shop or bank.', demo ? ' Please use made-up details.' : ''),
     missing.length ? h('p', { className: 'small' }, tag('Needed before you can buy', 'warn'), missing.map((k) => BILLING[k]).join(', ')) : h('p', { className: 'small' }, tag('Complete', 'good'), 'You are ready to buy.'),
     h('div', { className: 'fields billing' }, h('label', {}, 'Name', name), h('label', {}, 'Phone number', phone), h('label', {}, 'Email address', email), h('label', { className: 'long' }, 'Address', address)),
     h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { await post('/api/billing', { name: name.value, address: address.value, phone: phone.value, email: email.value }); await refresh(); resumeBuy(); }, () => missingBilling().length ? `Saved. Still needed before you can buy: ${missingBilling().map((k) => BILLING[k].toLowerCase()).join(', ')}.` : 'Billing information saved.') }, 'Save billing information'),
+      demo ? h('button', { onclick: () => { name.value = 'Demo Customer'; phone.value = '012-345 6789'; email.value = 'name@example.com'; address.value = '1 Demo Street\n50000 Kuala Lumpur'; } }, 'Fill in sample details') : null,
       state.billing ? h('button', { className: 'danger', onclick: async () => { if (await ask('Delete billing information?', 'This permanently deletes your saved name, address, phone number and email address from SmartShop AI.', 'Delete')) act(async () => { await post('/api/billing-delete'); await refresh(); }, 'Billing information deleted.')(); } }, 'Delete') : null),
     b.saved_at ? h('p', { className: 'small soft saved' }, `Last saved ${when(b.saved_at)}.`) : null);
 }
@@ -485,8 +493,10 @@ async function watchAlerts() {
   if ($('#lastcheck')) $('#lastcheck').textContent = lastCheck();
   if (added.length && demoUser()) { toast(added.length === 1 ? `New alert: ${added[0].product} on ${added[0].platform}. ${added[0].message}` : `${added.length} new alerts. Open Alerts to see them.`); if (tab === 'alerts') show(); }
 }
-setInterval(watchAlerts, 30_000);
+if (!demo) setInterval(watchAlerts, 30_000);
 function settingsPage() {
+  if (demo) return [billingCard(), h('section', { className: 'card' }, h('h1', {}, 'About this demo'), h('p', {}, 'The prices are samples and do not update. Seller names are replaced, and the shop links open a search page. Adding prices, budgets, automatic alert checks and Windows pop-ups need the full app.'),
+    h('div', { className: 'row' }, h('a', { className: 'button main', href: demo.source, target: '_blank', rel: 'noopener noreferrer' }, 'Get the full app'), h('button', { onclick: () => { demo.reset(); location.reload(); } }, 'Reset this demo')))];
   const drop = h('input', { type: 'number', min: 1, max: 90, value: state.settings.drop_percent }), stale = h('input', { type: 'number', min: 1, max: 30, value: state.settings.stale_days });
   const every = h('input', { type: 'number', min: 0, max: 60, value: state.settings.check_minutes });
   const pop = h('select', {}, h('option', { value: '1' }, 'On'), h('option', { value: '0' }, 'Off')); pop.value = String(state.settings.popups);
@@ -529,7 +539,7 @@ function search() {
     }), ...(found.length ? [] : [h('p', { className: 'small' }, q ? `No saved product matches “${q}”.` : 'No products saved yet.')]),
     ...(q ? [h('h3', {}, `Look for “${q}” online`), h('div', { className: 'row' }, link('Shopee', `https://shopee.com.my/search?keyword=${encodeURIComponent(q)}`), link('Lazada', `https://www.lazada.com.my/catalog/?q=${encodeURIComponent(q)}`),
       link('BigGo (all shops)', `https://my.biggo.com/s/${encodeURIComponent(q)}/`)),
-    h('p', { className: 'small soft' }, 'These open in a new tab. Found a good price? ', h('button', { type: 'button', className: 'small', onclick: () => { d.close(); go('add'); $('[name=product_name]').value = q; $('[name=product_name]').focus(); } }, 'Add it to compare'))] : []));
+    demo ? h('p', { className: 'small soft' }, 'These open in a new tab.') : h('p', { className: 'small soft' }, 'These open in a new tab. Found a good price? ', h('button', { type: 'button', className: 'small', onclick: () => { d.close(); go('add'); $('[name=product_name]').value = q; $('[name=product_name]').focus(); } }, 'Add it to compare'))] : []));
   };
   box.addEventListener('input', update); update();
   d.replaceChildren(h('form', { onsubmit: (e) => { e.preventDefault(); const [first] = matches(); if (box.value.trim() && first) open(first); } },

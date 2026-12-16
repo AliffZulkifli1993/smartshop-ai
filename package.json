@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node app/server.mjs --open",
     "test": "node --test tests/app.test.mjs",
-    "proof": "node tests/proof-run.mjs"
+    "proof": "node tests/proof-run.mjs",
+    "demo": "node tools/build-demo.mjs"
   }
 }

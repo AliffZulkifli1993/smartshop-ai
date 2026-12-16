@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, readdirSync, readFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { analyseReviews, checkRow, checkUrl, guessMatch, parseCsv, parseDate, parseMoney } from '../app/rules.mjs';
 import { openStore } from '../app/store.mjs';
@@ -217,4 +218,15 @@ test('a damaged or outdated saved basket is dropped, not guessed', () => {
   for (const bad of [null, '', '{', '{"id":1}', '[null]', '[{"id":2,"name":"A","size":"1kg"}]', '[{"id":1,"name":"B","size":"1kg"}]']) assert.deepEqual(readBasket(bad, products), [], String(bad));
   assert.equal(readBasket('[{"id":1,"name":"A","size":"1kg","qty":3}]', products)[0].qty, 3);
   assert.deepEqual(['2', 'x', -4, 1000, 2.9].map(cleanQty), [2, 1, 1, 99, 2]);
+});
+
+test('the online demo is up to date and shows no real seller, photo or private detail', (t) => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), out = mkdtempSync(join(tmpdir(), 'smartshop-docs-')); t.after(() => rmSync(out, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['--no-warnings', join(root, 'tools', 'build-demo.mjs'), out]);
+  for (const f of readdirSync(out)) assert.equal(readFileSync(join(root, 'docs', f), 'utf8'), readFileSync(join(out, f), 'utf8'), `docs/${f} is old. Run: npm.cmd run demo`);
+  assert.deepEqual(readdirSync(join(root, 'docs')).sort(), readdirSync(out).sort());
+  const text = readFileSync(join(out, 'data.json'), 'utf8'), data = JSON.parse(text);
+  const sellers = readdirSync(join(root, 'sample-data')).flatMap((f) => parseCsv(readFileSync(join(root, 'sample-data', f), 'utf8')).map((r) => r.seller_name)).filter(Boolean);
+  assert.ok(sellers.length > 20); for (const s of sellers) assert.ok(!text.includes(JSON.stringify(s)), s);
+  assert.equal(data.billing, null); assert.ok(data.products.every((p) => p.listings.every((l) => l.image === null && !/pdp-i|\/product\//.test(l.url))));
 });

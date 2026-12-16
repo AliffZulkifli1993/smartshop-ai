@@ -2,6 +2,8 @@
 
 Compares the same product on Shopee, Lazada and TikTok Shop Malaysia by its full cost: price, minus voucher, plus shipping.
 
+**[Try the online demo](https://aliffzulkifli1993.github.io/smartshop-ai/)**. It uses sample prices from December 2026 and needs no installation. Adding prices, automatic alerts and pop-ups need the full app.
+
 ## Features
 - **Compare:** best value by price, rating and reviews, with warnings on suspicious listings
 - **Today's deals:** checks whether each sale is really the lowest saved price
@@ -17,7 +19,7 @@ You need Windows and Node.js 24 or later. There is nothing else to install.
 
 To load example prices, open **Settings > Add prices** and import a file from `sample-data`. The example prices were read in December 2026 and are out of date.
 
-Run the tests with `npm.cmd test`.
+Run the tests with `npm.cmd test`. After changing the page, rebuild the online demo with `npm.cmd run demo`.
 
 ## Limits
 - It does not fetch prices. You add them by form or CSV file. Automatic prices need approved API access from each platform.

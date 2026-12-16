@@ -82,3 +82,4 @@ body.start header, body.start .tools { display: none; }
   .compare > tbody > tr > td { border: 0; padding: 4px; text-align: left; min-width: 0; white-space: normal; } .compare > tbody > tr > td.wide { grid-column: 1 / -1; }
   .compare > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: .8rem; color: var(--soft); } .item { grid-template-columns: 56px minmax(0, 1fr); }
 }
+.sample { margin: 0; padding: 8px 20px; background: var(--warn-bg); color: var(--warn); font-size: .875rem; text-align: center; } .pic.icon { font-size: 1.6rem; } .deal .photo:has(.icon) { background: light-dark(#eaf2fb, #1b2a3a); } .deal .pic.icon { font-size: 5rem; background: none; }
