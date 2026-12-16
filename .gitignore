@@ -1,0 +1,13 @@
+# Private: saved prices, billing details, backups and logs. Never upload these.
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+smartshop-export*.csv
+
+# Generated or secret files
+test-output/
+node_modules/
+.env
+.env.*

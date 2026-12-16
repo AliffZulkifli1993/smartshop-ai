@@ -1,0 +1,12 @@
+{
+  "name": "smartshop-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node app/server.mjs --open",
+    "test": "node --test tests/app.test.mjs",
+    "proof": "node tests/proof-run.mjs"
+  }
+}

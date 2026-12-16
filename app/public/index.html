@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartShop AI</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body class="start">
+<div class="hero"><div>
+  <div>
+    <p class="title">SmartShop AI</p>
+    <p>Compare Shopee, Lazada and TikTok Shop prices in one place</p>
+  </div>
+  <div class="tools"><button id="search">Search products</button><button id="account">Sign up</button></div>
+</div></div>
+<header>
+  <div class="bar">
+    <nav aria-label="Main">
+      <button data-tab="compare">Compare</button>
+      <button data-tab="deals">Today’s deals</button>
+      <button data-tab="basket">Basket <span id="inbasket" class="count plain" hidden></span></button>
+      <button data-tab="alerts">Alerts <span id="unread" class="count" hidden></span></button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1"><p>Loading…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"><form method="dialog"><h2></h2><p></p><div class="row"><button value="no">Cancel</button><button value="yes" class="danger"></button></div></form></dialog>
+<dialog id="buy" aria-label="Buy this item"></dialog>
+<dialog id="find" aria-label="Search products"></dialog>
+</body>
+</html>
