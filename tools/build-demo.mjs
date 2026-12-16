@@ -9,7 +9,6 @@ import { openStore } from '../app/store.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2] ?? join(root, 'docs');
 const READ_AT = '2026-12-15T09:00:00Z'; // The day the sample prices were read. It keeps every build the same.
 const FILES = ['milo-1kg-real-sample.csv', 'more-items-2026-12-15.csv', 'lazada-ratings-2026-12-15.csv', 'five-more-items-2026-12-15.csv'];
-const ICONS = [[/milo/i, '🥤'], [/nescafe/i, '☕'], [/dettol/i, '🧴'], [/mouse$/i, '🖱️'], [/ssd/i, '💾'], [/keyboard/i, '⌨️'], [/mouthwash/i, '🪥'], [/vicks/i, '🫙'], [/tea/i, '🍵']];
 const SEARCH = { Shopee: 'https://shopee.com.my/search?keyword=', Lazada: 'https://www.lazada.com.my/catalog/?q=', 'TikTok Shop': 'https://www.tiktok.com/search?q=' };
 
 const temp = mkdtempSync(join(tmpdir(), 'smartshop-demo-'));
@@ -24,10 +23,9 @@ try {
 const names = new Map(), seller = (s) => { if (s == null) return null; if (!names.has(s)) names.set(s, `Sample seller ${names.size + 1}`); return names.get(s); };
 const links = new Map();
 for (const p of state.products) {
-  const icon = ICONS.find(([test]) => test.test(p.name))?.[1] ?? '📦';
   for (const l of p.listings) {
     l.url = SEARCH[l.platform] + encodeURIComponent(`${p.name} ${p.size}`.trim());
-    Object.assign(l, { seller: seller(l.seller), image: null, icon, title: `${p.name} ${p.size}`.trim() + (l.match === 'exact' ? '' : ' (similar listing)') });
+    Object.assign(l, { seller: seller(l.seller), image: null, title: `${p.name} ${p.size}`.trim() + (l.match === 'exact' ? '' : ' (similar listing)') });
     links.set(l.id, l);
   }
   p.otherRatings = [];

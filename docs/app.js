@@ -37,12 +37,9 @@ function ask(title, message, yes) {
 }
 const toSen = (s) => { s = s.trim().replace(/^RM\s*/i, ''); if (!s) return null; if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new Error('Enter an RM amount such as 25.00.'); return Math.round(Number(s) * 100); };
 
-function picture(l) {
-  if (l.icon) return h('span', { className: 'pic icon', 'aria-hidden': 'true' }, l.icon);
-  const empty = () => h('span', { className: 'pic' }, 'No image');
-  if (!l.image) return empty();
-  return h('img', { className: 'pic', src: l.image, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(empty()) });
-}
+// Icons stand in for shop photos, so nothing loads from the shopping sites. The first match wins.
+const ICONS = [[/keyboard/i, '⌨️'], [/milo/i, '🥤'], [/nescafe/i, '☕'], [/dettol/i, '🧴'], [/mouse$/i, '🖱️'], [/ssd/i, '💾'], [/mouthwash/i, '🪥'], [/vicks/i, '🫙'], [/\btea\b/i, '🍵']];
+const picture = (p) => h('span', { className: 'pic icon', 'aria-hidden': 'true' }, ICONS.find(([test]) => test.test(p.name))?.[1] ?? '📦');
 const shop = (l, main) => h('a', { className: `button ${main ? 'main' : ''}`, href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${demo ? 'Search' : 'View'} on ${l.platform}`);
 
 function reviewBox(l) {
@@ -209,7 +206,7 @@ function listing(p, l) {
   const matchText = { exact: 'Same product', different: 'Different product', unsure: 'Not confirmed as the same product' }[l.match];
   const cell = (label, ...kids) => h('td', { className: 'num', 'data-label': label }, kids);
   return h('tr', { className: l.match === 'different' ? 'out' : '' },
-    h('td', { className: 'wide' }, h('div', { className: 'item' }, picture(l), h('div', {},
+    h('td', { className: 'wide' }, h('div', { className: 'item' }, picture(p), h('div', {},
       l.id === p.bestId ? tag('Best value', 'good') : null, tag(l.platform),
       l.onSale && !l.stale && l.match === 'exact' ? tag(off ? `Sale: ${off}% off` : `Voucher: ${rm(s.voucher)} off`, 'sale') : null,
       l.match !== 'exact' ? tag(matchText, 'warn') : null,
@@ -319,7 +316,7 @@ function dealsPage() {
   const oldNote = old ? h('p', { className: 'small soft' }, `${old} older deal${old === 1 ? ' is' : 's are'} hidden because the price is more than ${state.settings.stale_days} day${state.settings.stale_days === 1 ? '' : 's'} old. Update prices in Settings > Add prices.`) : null;
   if (!deals.length) return h('section', { className: 'card' }, h('h1', {}, 'Today’s deals'), h('p', {}, 'No current deals. Add a price with its original price or voucher, and it will show here.'), oldNote, h('button', { className: 'main', onclick: () => go('add') }, 'Add prices'));
   const open = (p) => { go('compare'); $(`#product-${p.id}`).scrollIntoView(); };
-  const card = (d, top) => h('article', { className: `deal ${top ? 'top' : ''}` }, h('div', { className: 'photo' }, picture(d.l), h('span', { className: 'off' }, d.percent ? `${d.percent}% off` : `${rm(d.saved)} off`)),
+  const card = (d, top) => h('article', { className: `deal ${top ? 'top' : ''}` }, h('div', { className: 'photo' }, picture(d.p), h('span', { className: 'off' }, d.percent ? `${d.percent}% off` : `${rm(d.saved)} off`)),
     h('div', { className: 'about' }, top ? h('p', { className: 'small soft' }, 'Top real deal') : null, h(top ? 'h2' : 'h3', {}, `${d.p.name} ${d.p.size}`.trim()),
       h('div', { className: 'small soft' }, `${d.l.platform}, ${d.l.seller ?? 'seller unknown'}`),
       h('div', {}, h('span', { className: 'now' }, rm(itemPrice(d.l))), ' ', h('s', { className: 'soft' }, rm(d.before))),
@@ -443,7 +440,7 @@ function summary(r) {
 }
 const FIELDS = [['platform', 'Platform'], ['product_name', 'Product name', 'Use the same name for every platform'], ['variant_or_size', 'Size or variant', 'Example: 1kg'], ['price_myr', 'Price (RM)'],
   ['original_price_myr', 'Original price (RM)'], ['voucher_myr', 'Voucher saving (RM)', 'Enter 0 if there is none'], ['shipping_myr', 'Shipping fee (RM)', 'Enter 0 if it is free'], ['rating', 'Rating out of 5'], ['review_count', 'Number of reviews'],
-  ['review_highlights', 'What buyers mention', 'Example: Packaged well (83); Arrived early (57)'], ['seller_name', 'Seller'], ['product_url', 'Product link'], ['image_url', 'Image link'], ['listing_title', 'Title on the platform', 'Helps to spot a different size']];
+  ['review_highlights', 'What buyers mention', 'Example: Packaged well (83); Arrived early (57)'], ['seller_name', 'Seller'], ['product_url', 'Product link'], ['listing_title', 'Title on the platform', 'Helps to spot a different size']];
 function addPage() {
   const out = h('div'), outRow = h('div'), file = h('input', { type: 'file', accept: '.csv,text/csv' });
   const form = h('div', { className: 'fields' }, FIELDS.map(([name, label, hint]) => h('label', {}, label, name === 'platform'
@@ -509,7 +506,7 @@ function settingsPage() {
     h('button', { onclick: act(async () => { await post('/api/settings', { drop_percent: Number(drop.value), stale_days: Number(stale.value), popups: Number(pop.value), check_minutes: every.value.trim() === '' ? -1 : Number(every.value) }); await refresh(); }, 'Settings saved.') }, 'Save'),
     h('button', { onclick: act(() => post('/api/popup-test'), (x) => x === 'SENT' ? 'Test sent to Windows. If you do not see it, check the notification centre (Windows key + N).'
       : x.startsWith('BLOCKED') ? 'Windows is blocking it. Turn on notifications in Windows Settings > System > Notifications.' : 'The pop-up could not be sent. See the SmartShop AI window for details.') }, 'Send a test pop-up'))),
-  h('section', { className: 'card' }, h('h1', {}, 'Your data'), h('p', {}, 'Everything is stored in the data folder on this PC. Product images load from the shopping sites, so those sites can see this PC’s internet address.'), h('a', { className: 'button', href: '/export.csv' }, 'Export all prices'))];
+  h('section', { className: 'card' }, h('h1', {}, 'Your data'), h('p', {}, 'Everything is stored in the data folder on this PC.'), h('a', { className: 'button', href: '/export.csv' }, 'Export all prices'))];
 }
 function show() {
   countBasket();
